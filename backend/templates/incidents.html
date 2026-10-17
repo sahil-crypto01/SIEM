@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block title %}Incident Response - SIEM Platform{% endblock %}
+
+{% block page_title %}Incident Management{% endblock %}
+
+{% block content %}
+<style>
+    .incident-form {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 15px;
+        padding: 25px;
+        margin-bottom: 25px;
+    }
+    
+    .form-group {
+        margin-bottom: 15px;
+    }
+    
+    .form-group label {
+        display: block;
+        margin-bottom: 5px;
+        color: #00ff9d;
+    }
+    
+    .form-group input, .form-group select, .form-group textarea {
+        width: 100%;
+        padding: 10px;
+        background: rgba(0, 0, 0, 0.5);
+        border: 1px solid rgba(0, 255, 157, 0.2);
+        border-radius: 8px;
+        color: white;
+    }
+    
+    .submit-btn {
+        background: #00ff9d;
+        color: #0a0e27;
+        border: none;
+        padding: 10px 30px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+    }
+    
+    .incident-card {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 15px;
+        border-left: 4px solid;
+        transition: all 0.3s ease;
+    }
+    
+    .incident-open { border-left-color: #ff6600; }
+    .incident-in-progress { border-left-color: #00b8ff; }
+    .incident-resolved { border-left-color: #00ff9d; }
+    
+    .incident-status {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 0.7rem;
+        font-weight: 600;
+    }
+    
+    .status-open { background: #ff6600; }
+    .status-in-progress { background: #00b8ff; }
+    .status-resolved { background: #00ff9d; color: #0a0e27; }
+</style>
+
+<div class="incident-form">
+    <h3><i class="fas fa-plus-circle"></i> Create New Incident</h3>
+    <form id="incidentForm">
+        <div class="form-group">
+            <label>Title</label>
+            <input type="text" id="incidentTitle" required>
+        </div>
+        <div class="form-group">
+            <label>Description</label>
+            <textarea id="incidentDesc" rows="3" required></textarea>
+        </div>
+        <div class="form-group">
+            <label>Severity</label>
+            <select id="incidentSeverity">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Assigned To</label>
+            <input type="text" id="incidentAssignee" placeholder="SOC Team Member">
+        </div>
+        <div class="form-group">
+            <label>Affected Assets</label>
+            <input type="text" id="incidentAssets" placeholder="IP addresses, hostnames">
+        </div>
+        <button type="submit" class="submit-btn">Create Incident</button>
+    </form>
+</div>
+
+<div id="incidentsList"></div>
+
+<script>
+    async function fetchIncidents() {
+        try {
+            const response = await fetch('/api/incidents');
+            const incidents = await response.json();
+            displayIncidents(incidents);
+        } catch(e) { console.error(e); }
+    }
+    
+    function displayIncidents(incidents) {
+        const container = document.getElementById('incidentsList');
+        
+        if (!incidents.length) {
+            container.innerHTML = '<div style="text-align: center; padding: 40px;">No incidents found</div>';
+            return;
+        }
+        
+        container.innerHTML = incidents.map(incident => `
+            <div class="incident-card incident-${incident.status}">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                    <strong>${incident.incident_id}</strong>
+                    <span class="incident-status status-${incident.status}">${incident.status.toUpperCase()}</span>
+                </div>
+                <h3>${incident.title}</h3>
+                <p>${incident.description}</p>
+                <div style="margin-top: 10px; font-size: 0.8rem; color: #9ca3af;">
+                    <span><i class="fas fa-exclamation-triangle"></i> Severity: ${incident.severity}</span>
+                    <span style="margin-left: 15px;"><i class="fas fa-user"></i> Assigned: ${incident.assigned_to || 'Unassigned'}</span>
+                    <span style="margin-left: 15px;"><i class="fas fa-clock"></i> Created: ${new Date(incident.created_at).toLocaleString()}</span>
+                </div>
+            </div>
+        `).join('');
+    }
+    
+    document.getElementById('incidentForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const incidentData = {
+            title: document.getElementById('incidentTitle').value,
+            description: document.getElementById('incidentDesc').value,
+            severity: document.getElementById('incidentSeverity').value,
+            assigned_to: document.getElementById('incidentAssignee').value,
+            affected_assets: document.getElementById('incidentAssets').value
+        };
+        
+        const response = await fetch('/api/incidents/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(incidentData)
+        });
+        
+        if (response.ok) {
+            document.getElementById('incidentForm').reset();
+            fetchIncidents();
+        }
+    });
+    
+    window.refreshData = fetchIncidents;
+    fetchIncidents();
+    setInterval(fetchIncidents, 30000);
+</script>
+{% endblock %}

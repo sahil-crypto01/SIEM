@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+
+{% block title %}Threats & Alerts - SIEM Security Platform{% endblock %}
+
+{% block page_title %}Threat Intelligence & Alerts{% endblock %}
+
+{% block content %}
+<style>
+    .alert-filters {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+    }
+    
+    .filter-btn {
+        background: rgba(13, 17, 23, 0.8);
+        border: 1px solid rgba(0, 255, 157, 0.2);
+        padding: 8px 20px;
+        border-radius: 20px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .filter-btn:hover, .filter-btn.active {
+        background: #00ff9d;
+        color: #0a0e27;
+        border-color: #00ff9d;
+    }
+    
+    .alerts-container {
+        display: grid;
+        gap: 15px;
+        margin-bottom: 25px;
+    }
+    
+    .alert-card {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 12px;
+        padding: 20px;
+        border-left: 4px solid;
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+    
+    .alert-card:hover {
+        transform: translateX(5px);
+        background: rgba(0, 255, 157, 0.05);
+    }
+    
+    .alert-critical { border-left-color: #ff0000; }
+    .alert-high { border-left-color: #ff6600; }
+    .alert-medium { border-left-color: #ffcc00; }
+    .alert-low { border-left-color: #00ff00; }
+    
+    .alert-header {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 10px;
+    }
+    
+    .alert-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+    }
+    
+    .alert-time {
+        font-size: 0.75rem;
+        color: #9ca3af;
+    }
+    
+    .alert-description {
+        color: #d1d5db;
+        margin-bottom: 10px;
+    }
+    
+    .alert-meta {
+        display: flex;
+        gap: 15px;
+        font-size: 0.75rem;
+        color: #9ca3af;
+    }
+    
+    .resolve-btn {
+        background: #00ff9d;
+        color: #0a0e27;
+        border: none;
+        padding: 5px 15px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-weight: 600;
+        margin-top: 10px;
+    }
+    
+    .threat-intel-section {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 20px;
+        margin-top: 25px;
+    }
+    
+    .intel-card {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 12px;
+        padding: 20px;
+    }
+    
+    .indicator-item {
+        padding: 10px;
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+        display: flex;
+        justify-content: space-between;
+    }
+</style>
+
+<div class="alert-filters">
+    <button class="filter-btn active" onclick="filterAlerts('all')">All Alerts</button>
+    <button class="filter-btn" onclick="filterAlerts('critical')">Critical</button>
+    <button class="filter-btn" onclick="filterAlerts('high')">High</button>
+    <button class="filter-btn" onclick="filterAlerts('medium')">Medium</button>
+    <button class="filter-btn" onclick="filterAlerts('low')">Low</button>
+</div>
+
+<div class="alerts-container" id="alertsContainer">
+    <div style="text-align: center; padding: 40px;">Loading alerts...</div>
+</div>
+
+<div class="threat-intel-section">
+    <div class="intel-card">
+        <h3><i class="fas fa-ban"></i> Malicious IPs</h3>
+        <div id="maliciousIPs"></div>
+    </div>
+    <div class="intel-card">
+        <h3><i class="fas fa-rocket"></i> Top Attackers</h3>
+        <div id="topAttackers"></div>
+    </div>
+    <div class="intel-card">
+        <h3><i class="fas fa-chart-line"></i> Attack Patterns</h3>
+        <div id="attackPatterns"></div>
+    </div>
+</div>
+
+<script>
+    let currentFilter = 'all';
+    let allAlerts = [];
+    
+    async function fetchAlerts() {
+        try {
+            const response = await fetch('/api/alerts?limit=100');
+            allAlerts = await response.json();
+            displayAlerts();
+        } catch(e) { console.error(e); }
+    }
+    
+    function displayAlerts() {
+        const filtered = currentFilter === 'all' ? allAlerts : allAlerts.filter(a => a.severity === currentFilter);
+        const container = document.getElementById('alertsContainer');
+        
+        if (!filtered.length) {
+            container.innerHTML = '<div style="text-align: center; padding: 40px;">No alerts found</div>';
+            return;
+        }
+        
+        container.innerHTML = filtered.map(alert => `
+            <div class="alert-card alert-${alert.severity}" onclick="showAlertDetails('${alert.alert_id}')">
+                <div class="alert-header">
+                    <div class="alert-title">${alert.title}</div>
+                    <div class="alert-time">${new Date(alert.timestamp).toLocaleString()}</div>
+                </div>
+                <div class="alert-description">${alert.description}</div>
+                <div class="alert-meta">
+                    <span><i class="fas fa-shield-alt"></i> ${alert.severity.toUpperCase()}</span>
+                    ${alert.source_ip ? `<span><i class="fas fa-network-wired"></i> ${alert.source_ip}</span>` : ''}
+                    <span><i class="fas fa-tag"></i> ${alert.status || 'new'}</span>
+                </div>
+                ${alert.status === 'new' ? `<button class="resolve-btn" onclick="event.stopPropagation(); resolveAlert('${alert.alert_id}')">Mark as Resolved</button>` : ''}
+            </div>
+        `).join('');
+    }
+    
+    async function resolveAlert(alertId) {
+        const response = await fetch(`/api/alerts/${alertId}/resolve`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ assigned_to: 'SOC_Analyst' })
+        });
+        if (response.ok) {
+            fetchAlerts();
+        }
+    }
+    
+    function showAlertDetails(alertId) {
+        const alert = allAlerts.find(a => a.alert_id === alertId);
+        if (alert) {
+            alert(`Alert Details:\n\nTitle: ${alert.title}\nDescription: ${alert.description}\nSeverity: ${alert.severity}\nTime: ${new Date(alert.timestamp).toLocaleString()}`);
+        }
+    }
+    
+    function filterAlerts(severity) {
+        currentFilter = severity;
+        document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+        displayAlerts();
+    }
+    
+    async function fetchThreatIntel() {
+        try {
+            const response = await fetch('/api/hunting');
+            const data = await response.json();
+            
+            // Display malicious IPs
+            const maliciousIPs = data.top_attackers?.slice(0, 5) || [];
+            document.getElementById('maliciousIPs').innerHTML = maliciousIPs.map(([ip, count]) => `
+                <div class="indicator-item">
+                    <span><i class="fas fa-ip"></i> ${ip}</span>
+                    <span style="color: #ff6600;">${count} attacks</span>
+                </div>
+            `).join('') || '<div class="indicator-item">No data</div>';
+            
+            // Display attack patterns
+            const patterns = data.attack_patterns?.slice(0, 5) || [];
+            document.getElementById('attackPatterns').innerHTML = patterns.map(([pattern, count]) => `
+                <div class="indicator-item">
+                    <span><i class="fas fa-bug"></i> ${pattern}</span>
+                    <span>${count} occurrences</span>
+                </div>
+            `).join('') || '<div class="indicator-item">No data</div>';
+            
+        } catch(e) { console.error(e); }
+    }
+    
+    // WebSocket handlers
+    window.onNewAlert = function(alert) {
+        fetchAlerts();
+        fetchThreatIntel();
+    };
+    
+    window.refreshData = function() {
+        fetchAlerts();
+        fetchThreatIntel();
+    };
+    
+    // Initial load
+    fetchAlerts();
+    fetchThreatIntel();
+    setInterval(fetchThreatIntel, 30000);
+</script>
+{% endblock %}

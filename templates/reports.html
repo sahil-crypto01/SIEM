@@ -1,0 +1,13 @@
+﻿{% extends "base.html" %}
+{% block title %}Reports - SIEM{% endblock %}
+{% block page_title %}Security Reports{% endblock %}
+{% block content %}
+<div class="card">
+    <h3>Generate Report</h3>
+    <div class="form-group"><label>Report Type</label><select id="reportType"><option>Security Summary</option><option>Threat Intelligence</option><option>Incident Report</option></select></div>
+    <div class="form-group"><label>Date Range</label><input type="date" id="startDate"> <input type="date" id="endDate"></div>
+    <div class="form-group"><label>Format</label><select id="format"><option>HTML</option><option>JSON</option><option>CSV</option></select></div>
+    <button class="btn" onclick="alert('Report generated (demo)')">Generate Report</button>
+</div>
+<div class="card"><h3>Recent Reports</h3><p>No reports generated yet</p></div>
+{% endblock %}

@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+
+{% block title %}SIEM Dashboard - Real-time Security Monitoring{% endblock %}
+
+{% block page_title %}Security Dashboard{% endblock %}
+
+{% block content %}
+<style>
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-bottom: 25px;
+    }
+    
+    .stat-card {
+        background: linear-gradient(135deg, rgba(13, 17, 23, 0.9), rgba(0, 255, 157, 0.05));
+        border-radius: 15px;
+        padding: 20px;
+        border: 1px solid rgba(0, 255, 157, 0.2);
+        transition: all 0.3s ease;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-5px);
+        border-color: #00ff9d;
+        box-shadow: 0 10px 30px rgba(0, 255, 157, 0.1);
+    }
+    
+    .stat-label {
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #9ca3af;
+        margin-bottom: 10px;
+    }
+    
+    .stat-value {
+        font-size: 2.5rem;
+        font-weight: 800;
+        color: #00ff9d;
+    }
+    
+    .stat-trend {
+        font-size: 0.75rem;
+        margin-top: 10px;
+    }
+    
+    .stat-trend.up { color: #00ff9d; }
+    .stat-trend.down { color: #ff4444; }
+    
+    .chart-container {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+        gap: 20px;
+        margin-bottom: 25px;
+    }
+    
+    .chart-box {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 15px;
+        padding: 20px;
+        border: 1px solid rgba(0, 255, 157, 0.1);
+    }
+    
+    .chart-title {
+        font-size: 1rem;
+        font-weight: 600;
+        margin-bottom: 15px;
+        color: #00ff9d;
+    }
+    
+    .events-table {
+        background: rgba(13, 17, 23, 0.8);
+        border-radius: 15px;
+        padding: 20px;
+        border: 1px solid rgba(0, 255, 157, 0.1);
+        overflow-x: auto;
+    }
+    
+    .events-table table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    
+    .events-table th {
+        text-align: left;
+        padding: 12px;
+        color: #00ff9d;
+        border-bottom: 1px solid rgba(0, 255, 157, 0.2);
+    }
+    
+    .events-table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    
+    .severity-badge {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 5px;
+        font-size: 0.7rem;
+        font-weight: 600;
+    }
+    
+    .severity-critical { background: #ff0000; color: white; }
+    .severity-high { background: #ff6600; color: white; }
+    .severity-medium { background: #ffcc00; color: black; }
+    .severity-low { background: #00ff00; color: black; }
+    .severity-info { background: #00b8ff; color: white; }
+    
+    .threat-score {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 5px;
+        background: #333;
+        font-weight: 600;
+    }
+    
+    .high-score { background: #ff0000; }
+    .medium-score { background: #ff6600; }
+    .low-score { background: #00ff00; }
+</style>
+
+<div class="stats-grid" id="statsGrid">
+    <div class="stat-card">
+        <div class="stat-label"><i class="fas fa-database"></i> Total Events</div>
+        <div class="stat-value" id="totalEvents">0</div>
+        <div class="stat-trend up"><i class="fas fa-arrow-up"></i> +12% from last hour</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label"><i class="fas fa-exclamation-triangle"></i> Critical Alerts</div>
+        <div class="stat-value" id="criticalAlerts">0</div>
+        <div class="stat-trend up"><i class="fas fa-arrow-up"></i> +3 new</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label"><i class="fas fa-tachometer-alt"></i> Events/Sec</div>
+        <div class="stat-value" id="eventsPerSec">0</div>
+        <div class="stat-trend"><i class="fas fa-chart-line"></i> Rolling average</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label"><i class="fas fa-microchip"></i> ML Anomalies</div>
+        <div class="stat-value" id="mlDetections">0</div>
+        <div class="stat-trend up"><i class="fas fa-brain"></i> AI Active</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label"><i class="fas fa-shield-alt"></i> Threat Intel Hits</div>
+        <div class="stat-value" id="threatIntelHits">0</div>
+        <div class="stat-trend"><i class="fas fa-globe"></i> Global DB</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label"><i class="fas fa-chart-line"></i> System Health</div>
+        <div class="stat-value" id="systemHealth">100%</div>
+        <div class="stat-trend"><i class="fas fa-server"></i> All systems operational</div>
+    </div>
+</div>
+
+<div class="chart-container">
+    <div class="chart-box">
+        <div class="chart-title"><i class="fas fa-chart-line"></i> Event Timeline (Last 24 Hours)</div>
+        <canvas id="timelineChart"></canvas>
+    </div>
+    <div class="chart-box">
+        <div class="chart-title"><i class="fas fa-chart-pie"></i> Event Distribution by Severity</div>
+        <canvas id="severityChart"></canvas>
+    </div>
+    <div class="chart-box">
+        <div class="chart-title"><i class="fas fa-chart-bar"></i> Top Attack Types</div>
+        <canvas id="attackTypesChart"></canvas>
+    </div>
+    <div class="chart-box">
+        <div class="chart-title"><i class="fas fa-map-marker-alt"></i> MITRE ATT&CK Tactics</div>
+        <canvas id="mitreChart"></canvas>
+    </div>
+</div>
+
+<div class="events-table">
+    <div class="chart-title"><i class="fas fa-list"></i> Recent Security Events</div>
+    <table id="eventsTable">
+        <thead>
+            <tr><th>Timestamp</th><th>Event Type</th><th>Severity</th><th>Source IP</th><th>Message</th><th>Threat Score</th></tr>
+        </thead>
+        <tbody id="eventsTableBody">
+            <tr><td colspan="6" style="text-align: center;">Loading events...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+    let timelineChart, severityChart, attackTypesChart, mitreChart;
+    let events = [];
+    
+    // Initialize charts
+    function initCharts() {
+        const ctx1 = document.getElementById('timelineChart').getContext('2d');
+        timelineChart = new Chart(ctx1, {
+            type: 'line',
+            data: { labels: [], datasets: [{ label: 'Events', data: [], borderColor: '#00ff9d', backgroundColor: 'rgba(0, 255, 157, 0.1)', tension: 0.4 }] },
+            options: { responsive: true, maintainAspectRatio: true }
+        });
+        
+        const ctx2 = document.getElementById('severityChart').getContext('2d');
+        severityChart = new Chart(ctx2, {
+            type: 'doughnut',
+            data: { labels: ['Critical', 'High', 'Medium', 'Low', 'Info'], datasets: [{ data: [0,0,0,0,0], backgroundColor: ['#ff0000', '#ff6600', '#ffcc00', '#00ff00', '#00b8ff'] }] },
+            options: { responsive: true }
+        });
+        
+        const ctx3 = document.getElementById('attackTypesChart').getContext('2d');
+        attackTypesChart = new Chart(ctx3, {
+            type: 'bar',
+            data: { labels: [], datasets: [{ label: 'Count', data: [], backgroundColor: '#00ff9d' }] },
+            options: { responsive: true, indexAxis: 'y' }
+        });
+        
+        const ctx4 = document.getElementById('mitreChart').getContext('2d');
+        mitreChart = new Chart(ctx4, {
+            type: 'radar',
+            data: { labels: ['Initial Access', 'Execution', 'Persistence', 'Privilege Esc', 'Defense Evasion', 'Credential Access', 'Discovery', 'Lateral Movement'], datasets: [{ label: 'Detections', data: [0,0,0,0,0,0,0,0], borderColor: '#00ff9d', backgroundColor: 'rgba(0, 255, 157, 0.2)' }] },
+            options: { responsive: true }
+        });
+    }
+    
+    // Fetch statistics
+    async function fetchStats() {
+        try {
+            const response = await fetch('/api/stats');
+            const data = await response.json();
+            document.getElementById('totalEvents').innerText = data.total_events || 0;
+            document.getElementById('criticalAlerts').innerText = data.critical_alerts || 0;
+            document.getElementById('eventsPerSec').innerText = (data.events_per_second || 0).toFixed(1);
+            document.getElementById('mlDetections').innerText = data.ml_detections || 0;
+            document.getElementById('threatIntelHits').innerText = data.threat_intel_hits || 0;
+            
+            if (data.system_health) {
+                const avgHealth = (100 - (data.system_health.cpu_usage + data.system_health.memory_usage) / 2).toFixed(0);
+                document.getElementById('systemHealth').innerText = avgHealth + '%';
+            }
+        } catch(e) { console.error(e); }
+    }
+    
+    // Fetch events
+    async function fetchEvents() {
+        try {
+            const response = await fetch('/api/events?limit=50');
+            events = await response.json();
+            updateEventsTable();
+            updateCharts();
+        } catch(e) { console.error(e); }
+    }
+    
+    function updateEventsTable() {
+        const tbody = document.getElementById('eventsTableBody');
+        if (!events.length) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No events found</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = events.map(event => `
+            <tr>
+                <td>${new Date(event.timestamp).toLocaleTimeString()}</td>
+                <td><strong>${event.event_type}</strong></td>
+                <td><span class="severity-badge severity-${event.severity}">${event.severity.toUpperCase()}</span></td>
+                <td>${event.source_ip || '-'}</td>
+                <td>${event.message.substring(0, 50)}...</td>
+                <td><span class="threat-score ${event.threat_score > 70 ? 'high-score' : event.threat_score > 40 ? 'medium-score' : 'low-score'}">${event.threat_score || 0}</span></td>
+            </tr>
+        `).join('');
+    }
+    
+    function updateCharts() {
+        // Update timeline
+        const last24h = events.filter(e => new Date(e.timestamp) > new Date(Date.now() - 24*3600000));
+        const hours = [...new Set(last24h.map(e => new Date(e.timestamp).getHours()))].sort();
+        const counts = hours.map(h => last24h.filter(e => new Date(e.timestamp).getHours() === h).length);
+        timelineChart.data.labels = hours.map(h => `${h}:00`);
+        timelineChart.data.datasets[0].data = counts;
+        timelineChart.update();
+        
+        // Update severity distribution
+        const severityCounts = { critical:0, high:0, medium:0, low:0, info:0 };
+        events.forEach(e => { if(severityCounts[e.severity] !== undefined) severityCounts[e.severity]++; });
+        severityChart.data.datasets[0].data = [severityCounts.critical, severityCounts.high, severityCounts.medium, severityCounts.low, severityCounts.info];
+        severityChart.update();
+        
+        // Update attack types
+        const attackTypes = {};
+        events.forEach(e => { attackTypes[e.event_type] = (attackTypes[e.event_type] || 0) + 1; });
+        const topAttacks = Object.entries(attackTypes).sort((a,b) => b[1] - a[1]).slice(0, 5);
+        attackTypesChart.data.labels = topAttacks.map(a => a[0]);
+        attackTypesChart.data.datasets[0].data = topAttacks.map(a => a[1]);
+        attackTypesChart.update();
+    }
+    
+    // WebSocket handlers
+    window.onNewEvent = function(event) {
+        events.unshift(event);
+        if (events.length > 100) events.pop();
+        updateEventsTable();
+        updateCharts();
+        fetchStats();
+    };
+    
+    window.onNewAlert = function(alert) {
+        fetchStats();
+        // Visual feedback
+        const alertDiv = document.createElement('div');
+        alertDiv.style.cssText = 'position:fixed; top:20px; right:20px; background:#ff0000; padding:15px; border-radius:10px; z-index:9999; animation: slideIn 0.5s ease;';
+        alertDiv.innerHTML = `<strong>🚨 ${alert.title}</strong><br>${alert.description.substring(0, 100)}`;
+        document.body.appendChild(alertDiv);
+        setTimeout(() => alertDiv.remove(), 5000);
+    };
+    
+    window.updateStats = fetchStats;
+    window.refreshData = function() { fetchEvents(); fetchStats(); };
+    
+    // Initialize
+    initCharts();
+    fetchEvents();
+    fetchStats();
+    setInterval(fetchStats, 3000);
+</script>
+{% endblock %}

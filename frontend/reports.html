@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - SIEM Security Platform</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #0f1535 100%);
+            color: #e2e8f0;
+        }
+        .sidebar {
+            position: fixed; left: 0; top: 0; width: 250px; height: 100vh;
+            background: linear-gradient(180deg, #0d1117 0%, #0a0e27 100%);
+            border-right: 1px solid rgba(0, 255, 157, 0.1);
+            padding: 20px 0;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+        .sidebar-header { text-align: center; padding: 15px 20px 20px; border-bottom: 1px solid rgba(0,255,157,0.2); }
+        .sidebar-header h2 { background: linear-gradient(135deg, #00ff9d, #00b8ff); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 1.6rem; }
+        .sidebar-header p { font-size: 0.8rem; color: #9ca3af; margin-top: 4px; }
+        .nav-item { padding: 12px 25px; margin: 4px 15px; border-radius: 10px; cursor: pointer; transition: all 0.25s; display: flex; align-items: center; gap: 12px; color: #9ca3af; font-size: 0.95rem; }
+        .nav-item:hover { background: rgba(0, 255, 157, 0.1); color: #00ff9d; }
+        .nav-item.active { background: linear-gradient(135deg, rgba(0,255,157,0.2), rgba(0,184,255,0.2)); color: #00ff9d; border-left: 3px solid #00ff9d; }
+        .main-content { margin-left: 250px; padding: 25px; min-height: 100vh; }
+        .top-bar { background: rgba(13, 17, 23, 0.8); border-radius: 15px; padding: 15px 25px; margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; border: 1px solid rgba(0,255,157,0.2); }
+        .page-title { font-size: 1.5rem; font-weight: 700; background: linear-gradient(135deg, #fff, #00ff9d); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .card { background: rgba(13, 17, 23, 0.85); border-radius: 15px; padding: 25px; border: 1px solid rgba(0,255,157,0.1); margin-bottom: 25px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 6px; color: #00ff9d; font-size: 0.85rem; }
+        .form-group select, .form-group input { width: 100%; padding: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(0,255,157,0.2); border-radius: 8px; color: white; }
+        .btn { background: #00ff9d; color: #0a0e27; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.9rem; }
+        th { color: #00ff9d; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>🛡️ SIEM</h2>
+            <p>Enterprise Security</p>
+        </div>
+        <div class="nav-item" onclick="location.href='index.html'"><span>📊</span> Dashboard</div>
+        <div class="nav-item" onclick="location.href='threats.html'"><span>🚨</span> Threats & Alerts</div>
+        <div class="nav-item" onclick="location.href='incidents.html'"><span>⚠️</span> Incidents</div>
+        <div class="nav-item" onclick="location.href='hunting.html'"><span>🔍</span> Threat Hunting</div>
+        <div class="nav-item" onclick="location.href='compliance.html'"><span>📋</span> Compliance</div>
+        <div class="nav-item active" onclick="location.href='reports.html'"><span>📄</span> Reports</div>
+        <div class="nav-item" onclick="location.href='settings.html'"><span>⚙️</span> Settings</div>
+        <div style="margin-top: auto; padding: 20px 15px;">
+            <div style="font-size: 0.8rem; color: #9ca3af; margin-bottom: 8px;">Logged in: <strong id="userDisplay" style="color: #00ff9d;">admin</strong></div>
+            <button onclick="logout()" class="btn" style="width: 100%; padding: 8px; font-size: 0.85rem; background: rgba(255,68,68,0.2); color: #ff6b6b; border: 1px solid #ff4444;">Logout</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div class="page-title">Security Reports</div>
+        </div>
+
+        <div class="card">
+            <h3 style="color: #00ff9d; margin-bottom: 15px;">📊 Generate New Security Report</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                <div class="form-group">
+                    <label>Report Type</label>
+                    <select id="reportType">
+                        <option value="security_summary">Security Summary & Incident Overview</option>
+                        <option value="threat_intel">Threat Intelligence & Attack Signatures</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Output Format</label>
+                    <select id="reportFormat">
+                        <option value="json">JSON Summary</option>
+                        <option value="html">Interactive HTML</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn" id="generateBtn" onclick="generateReport()">⚡ Generate Report</button>
+        </div>
+
+        <div class="card">
+            <h3 style="color: #00ff9d; margin-bottom: 15px;">Generated Reports Archive</h3>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Report ID</th>
+                            <th>Report Title</th>
+                            <th>Type</th>
+                            <th>Format</th>
+                            <th>Generated At</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportsTableBody">
+                        <tr><td colspan="5" style="text-align: center;">Loading archive...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        checkAuth();
+
+        async function fetchReports() {
+            try {
+                const res = await authFetch(`${BACKEND_URL}/api/reports/list`);
+                if (res.ok) {
+                    const reports = await res.json();
+                    renderReports(reports);
+                }
+            } catch (err) {
+                console.warn('Error fetching reports:', err);
+            }
+        }
+
+        function renderReports(reports) {
+            const tbody = document.getElementById('reportsTableBody');
+            if (!reports || !reports.length) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No reports archived yet</td></tr>';
+                return;
+            }
+            tbody.innerHTML = reports.map(r => `
+                <tr>
+                    <td><code>${r.report_id}</code></td>
+                    <td><strong>${r.title}</strong></td>
+                    <td>${r.report_type}</td>
+                    <td><span style="color: #00ff9d;">${r.format.toUpperCase()}</span></td>
+                    <td>${new Date(r.generated_at).toLocaleString()}</td>
+                </tr>
+            `).join('');
+        }
+
+        async function generateReport() {
+            const btn = document.getElementById('generateBtn');
+            btn.disabled = true;
+            btn.innerText = 'Generating...';
+
+            const payload = {
+                type: document.getElementById('reportType').value,
+                format: document.getElementById('reportFormat').value
+            };
+
+            try {
+                const res = await authFetch(`${BACKEND_URL}/api/reports/generate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    alert(`Report generated successfully: ${data.report_id}`);
+                    fetchReports();
+                }
+            } catch (err) {
+                alert('Failed to generate report: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = '⚡ Generate Report';
+            }
+        }
+
+        fetchReports();
+    </script>
+</body>
+</html>

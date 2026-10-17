@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - SIEM Platform</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #0f1535 100%);
+            color: #e2e8f0;
+        }
+        .sidebar {
+            position: fixed; left: 0; top: 0; width: 250px; height: 100vh;
+            background: linear-gradient(180deg, #0d1117 0%, #0a0e27 100%);
+            border-right: 1px solid rgba(0, 255, 157, 0.1);
+            padding: 20px 0;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+        .sidebar-header { text-align: center; padding: 15px 20px 20px; border-bottom: 1px solid rgba(0,255,157,0.2); }
+        .sidebar-header h2 { background: linear-gradient(135deg, #00ff9d, #00b8ff); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 1.6rem; }
+        .sidebar-header p { font-size: 0.8rem; color: #9ca3af; margin-top: 4px; }
+        .nav-item { padding: 12px 25px; margin: 4px 15px; border-radius: 10px; cursor: pointer; transition: all 0.25s; display: flex; align-items: center; gap: 12px; color: #9ca3af; font-size: 0.95rem; }
+        .nav-item:hover { background: rgba(0, 255, 157, 0.1); color: #00ff9d; }
+        .nav-item.active { background: linear-gradient(135deg, rgba(0,255,157,0.2), rgba(0,184,255,0.2)); color: #00ff9d; border-left: 3px solid #00ff9d; }
+        .main-content { margin-left: 250px; padding: 25px; min-height: 100vh; }
+        .top-bar { background: rgba(13, 17, 23, 0.8); border-radius: 15px; padding: 15px 25px; margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; border: 1px solid rgba(0,255,157,0.2); }
+        .page-title { font-size: 1.5rem; font-weight: 700; background: linear-gradient(135deg, #fff, #00ff9d); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .card { background: rgba(13, 17, 23, 0.85); border-radius: 15px; padding: 25px; border: 1px solid rgba(0,255,157,0.1); margin-bottom: 25px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 6px; color: #00ff9d; font-size: 0.85rem; }
+        .form-group input { width: 100%; padding: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(0,255,157,0.2); border-radius: 8px; color: white; }
+        .btn { background: #00ff9d; color: #0a0e27; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        .status-msg { margin-top: 10px; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>🛡️ SIEM</h2>
+            <p>Enterprise Security</p>
+        </div>
+        <div class="nav-item" onclick="location.href='index.html'"><span>📊</span> Dashboard</div>
+        <div class="nav-item" onclick="location.href='threats.html'"><span>🚨</span> Threats & Alerts</div>
+        <div class="nav-item" onclick="location.href='incidents.html'"><span>⚠️</span> Incidents</div>
+        <div class="nav-item" onclick="location.href='hunting.html'"><span>🔍</span> Threat Hunting</div>
+        <div class="nav-item" onclick="location.href='compliance.html'"><span>📋</span> Compliance</div>
+        <div class="nav-item" onclick="location.href='reports.html'"><span>📄</span> Reports</div>
+        <div class="nav-item active" onclick="location.href='settings.html'"><span>⚙️</span> Settings</div>
+        <div style="margin-top: auto; padding: 20px 15px;">
+            <div style="font-size: 0.8rem; color: #9ca3af; margin-bottom: 8px;">Logged in: <strong id="userDisplay" style="color: #00ff9d;">admin</strong></div>
+            <button onclick="logout()" class="btn" style="width: 100%; padding: 8px; font-size: 0.85rem; background: rgba(255,68,68,0.2); color: #ff6b6b; border: 1px solid #ff4444;">Logout</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div class="page-title">System Settings</div>
+        </div>
+
+        <div class="card" style="border: 1px solid #00ff9d;">
+            <h3 style="color: #00ff9d; margin-bottom: 10px;">🌐 Render Backend API Connection</h3>
+            <p style="color: #9ca3af; font-size: 0.9rem; margin-bottom: 15px;">
+                Enter your deployed Render backend URL (e.g. <code>https://your-service.onrender.com</code>). 
+                The frontend on Vercel uses this to fetch data and receive real-time Socket.IO alerts.
+            </p>
+            <div class="form-group">
+                <label>Backend Service Endpoint</label>
+                <input type="url" id="backendUrlInput" placeholder="https://siem-backend.onrender.com">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn" onclick="saveBackendUrl()">Save Backend URL</button>
+                <button class="btn" style="background: rgba(0, 184, 255, 0.2); color: #00b8ff; border: 1px solid #00b8ff;" onclick="testBackendConnection()">Test Connection</button>
+                <button class="btn" style="background: rgba(255, 255, 255, 0.1); color: #9ca3af;" onclick="resetBackendUrl()">Reset to Default</button>
+            </div>
+            <div id="connStatus" class="status-msg"></div>
+        </div>
+
+        <div class="card">
+            <h3 style="color: #00ff9d; margin-bottom: 15px;">⚙️ Detection Rules Thresholds</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div class="form-group">
+                    <label>Brute Force Failure Threshold</label>
+                    <input type="number" id="bfThreshold" value="3">
+                </div>
+                <div class="form-group">
+                    <label>Port Scan Activity Threshold</label>
+                    <input type="number" id="psThreshold" value="50">
+                </div>
+            </div>
+            <button class="btn" onclick="alert('Rule parameters updated.')">Save Rules</button>
+        </div>
+
+        <div class="card">
+            <h3 style="color: #00ff9d; margin-bottom: 15px;">🔑 Threat Intel API Integrations (Optional)</h3>
+            <div class="form-group">
+                <label>AbuseIPDB API Key</label>
+                <input type="password" placeholder="Enter AbuseIPDB Key">
+            </div>
+            <div class="form-group">
+                <label>VirusTotal API Key</label>
+                <input type="password" placeholder="Enter VirusTotal Key">
+            </div>
+            <button class="btn" onclick="alert('API keys saved.')">Save API Keys</button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        checkAuth();
+
+        const input = document.getElementById('backendUrlInput');
+        input.value = localStorage.getItem('SIEM_BACKEND_URL') || BACKEND_URL;
+
+        function saveBackendUrl() {
+            let url = input.value.trim().replace(/\/+$/, '');
+            if (!url) return;
+            localStorage.setItem('SIEM_BACKEND_URL', url);
+            document.getElementById('connStatus').innerHTML = '<span style="color:#00ff9d;">Saved! Refreshing page...</span>';
+            setTimeout(() => window.location.reload(), 1000);
+        }
+
+        async function testBackendConnection() {
+            const statusDiv = document.getElementById('connStatus');
+            const url = input.value.trim().replace(/\/+$/, '');
+            statusDiv.innerHTML = '<span style="color:#00b8ff;">Pinging ' + url + '/health ...</span>';
+            try {
+                const res = await fetch(`${url}/health`);
+                const data = await res.json();
+                if (res.ok && data.status === 'ok') {
+                    statusDiv.innerHTML = '<span style="color:#00ff9d;">✅ Connection successful! Backend is healthy.</span>';
+                } else {
+                    statusDiv.innerHTML = '<span style="color:#ffaa00;">⚠️ Server responded with unexpected status.</span>';
+                }
+            } catch (err) {
+                statusDiv.innerHTML = '<span style="color:#ff4444;">❌ Could not reach backend: ' + err.message + '</span>';
+            }
+        }
+
+        function resetBackendUrl() {
+            localStorage.removeItem('SIEM_BACKEND_URL');
+            window.location.reload();
+        }
+    </script>
+</body>
+</html>
