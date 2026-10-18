@@ -10,3 +10,4 @@ psutil==5.9.5
 watchdog==3.0.0
 eventlet==0.33.3
 setuptools
+gunicorn
