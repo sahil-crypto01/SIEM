@@ -14,28 +14,30 @@
             justify-content: center;
             align-items: center;
             color: #e2e8f0;
+            padding: 20px;
         }
         .login-container {
             background: rgba(13, 17, 23, 0.95);
             border: 1px solid rgba(0, 255, 157, 0.2);
             border-radius: 20px;
-            padding: 40px;
-            width: 420px;
+            padding: 35px 40px;
+            width: 100%;
+            max-width: 440px;
             box-shadow: 0 15px 35px rgba(0,0,0,0.5);
         }
-        .logo { text-align: center; font-size: 48px; margin-bottom: 10px; }
-        h1 { text-align: center; color: #fff; margin-bottom: 25px; font-size: 1.8rem; }
+        .logo { text-align: center; font-size: 44px; margin-bottom: 8px; }
+        h1 { text-align: center; color: #fff; margin-bottom: 22px; font-size: 1.7rem; }
         h1 span {
             background: linear-gradient(135deg, #00ff9d, #00b8ff);
             -webkit-background-clip: text;
             background-clip: text;
             color: transparent;
         }
-        .form-group { margin-bottom: 20px; }
-        .form-group label { display: block; margin-bottom: 8px; color: #00ff9d; font-size: 0.9rem; }
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; margin-bottom: 6px; color: #00ff9d; font-size: 0.85rem; }
         .form-group input {
             width: 100%;
-            padding: 12px;
+            padding: 11px;
             background: rgba(0,0,0,0.5);
             border: 1px solid rgba(0, 255, 157, 0.2);
             border-radius: 10px;
@@ -55,7 +57,7 @@
             color: #0a0e27;
             border: none;
             border-radius: 10px;
-            font-size: 16px;
+            font-size: 15px;
             font-weight: 700;
             cursor: pointer;
             transition: transform 0.2s;
@@ -67,22 +69,52 @@
             color: #ff6b6b;
             padding: 10px;
             border-radius: 8px;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
             text-align: center;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             display: none;
         }
-        .signup-link { text-align: center; margin-top: 20px; color: #9ca3af; font-size: 0.9rem; }
+        .signup-link { text-align: center; margin-top: 15px; color: #9ca3af; font-size: 0.85rem; }
         .signup-link a { color: #00ff9d; text-decoration: none; font-weight: 600; }
         .demo-hint {
             margin-top: 15px;
-            padding: 10px;
+            padding: 8px 12px;
             background: rgba(0, 255, 157, 0.05);
             border: 1px dashed rgba(0, 255, 157, 0.2);
             border-radius: 8px;
-            font-size: 0.8rem;
+            font-size: 0.75rem;
             color: #9ca3af;
             text-align: center;
+        }
+        .backend-box {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            font-size: 0.78rem;
+        }
+        .backend-row {
+            display: flex;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .backend-input {
+            flex: 1;
+            padding: 7px 10px;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid rgba(0,255,157,0.2);
+            border-radius: 6px;
+            color: #fff;
+            font-size: 0.78rem;
+        }
+        .backend-btn {
+            padding: 7px 12px;
+            background: #00ff9d;
+            color: #0a0e27;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
         }
     </style>
 </head>
@@ -102,10 +134,22 @@
             </div>
             <button type="submit" class="btn" id="loginBtn">Sign In</button>
         </form>
+
         <div class="demo-hint">
-            <strong>Default Credentials:</strong><br>
-            Username: <code>admin</code> | Password: <code>admin123</code>
+            <strong>Default Credentials:</strong> Username: <code>admin</code> | Password: <code>admin123</code>
         </div>
+
+        <div class="backend-box">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="color: #00ff9d; font-weight: 600;">🔗 Connected Backend Service:</span>
+                <span id="backendStatus" style="color: #9ca3af;">Checking...</span>
+            </div>
+            <div class="backend-row">
+                <input type="url" id="backendInput" class="backend-input" placeholder="https://your-backend.onrender.com">
+                <button type="button" onclick="updateBackendUrl()" class="backend-btn">Save</button>
+            </div>
+        </div>
+
         <div class="signup-link">
             Don't have an account? <a href="signup.html">Create Account</a>
         </div>
@@ -114,9 +158,34 @@
     <script src="js/config.js"></script>
     <script src="js/auth.js"></script>
     <script>
-        // Redirect if already logged in
         if (getAuthToken()) {
             window.location.href = 'index.html';
+        }
+
+        const backendInput = document.getElementById('backendInput');
+        const backendStatus = document.getElementById('backendStatus');
+        backendInput.value = BACKEND_URL;
+
+        async function checkBackend() {
+            try {
+                const res = await fetch(`${BACKEND_URL}/health`);
+                if (res.ok) {
+                    backendStatus.innerHTML = '<span style="color: #00ff9d;">● Online</span>';
+                } else {
+                    backendStatus.innerHTML = '<span style="color: #ffaa00;">● Active</span>';
+                }
+            } catch (e) {
+                backendStatus.innerHTML = '<span style="color: #ff4444;">● Offline / Wakeup needed</span>';
+            }
+        }
+        checkBackend();
+
+        function updateBackendUrl() {
+            const val = backendInput.value.trim().replace(/\/+$/, '');
+            if (val) {
+                localStorage.setItem('SIEM_BACKEND_URL', val);
+                window.location.reload();
+            }
         }
 
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -147,7 +216,7 @@
                     errorDiv.style.display = 'block';
                 }
             } catch (err) {
-                errorDiv.innerText = 'Unable to reach SIEM backend (' + BACKEND_URL + '). Ensure backend service is running.';
+                errorDiv.innerText = 'Unable to reach backend (' + BACKEND_URL + '). Ensure Render service is running (free tier may take ~30s to wake up).';
                 errorDiv.style.display = 'block';
             } finally {
                 btn.disabled = false;
